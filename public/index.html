@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Devtrace — Issue &amp; Feature Tracker</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%232563eb'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-weight='700' font-size='15'%3EDT%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">DT</div>
+        <div>
+          <h1 class="brand-title">Devtrace</h1>
+          <p class="brand-subtitle">Internal Issue &amp; Feature Tracker</p>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <span id="healthBadge" class="health-badge" title="Backend health status">
+          <span class="dot"></span>
+          <span id="healthText">Checking…</span>
+        </span>
+
+        <div id="authGuest" class="auth-actions">
+          <button id="openLoginBtn" class="btn btn-ghost">Log in</button>
+          <button id="openSignupBtn" class="btn btn-primary">Sign up</button>
+        </div>
+
+        <div id="authUser" class="auth-user hidden">
+          <div class="user-info">
+            <span id="userName" class="user-name"></span>
+            <span id="userRole" class="role-badge"></span>
+          </div>
+          <button id="logoutBtn" class="btn btn-ghost btn-sm">Log out</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main">
+    <section class="stats-row" aria-label="Issue summary">
+      <div class="stat-card">
+        <span class="stat-label">Total</span>
+        <strong id="statTotal" class="stat-value">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Open</span>
+        <strong id="statOpen" class="stat-value stat-open">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">In Progress</span>
+        <strong id="statProgress" class="stat-value stat-progress">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Resolved</span>
+        <strong id="statResolved" class="stat-value stat-resolved">0</strong>
+      </div>
+    </section>
+
+    <section class="toolbar" aria-label="Issue filters">
+      <div class="filters">
+        <select id="filterType" class="select" aria-label="Filter by type">
+          <option value="">All types</option>
+          <option value="bug">Bug</option>
+          <option value="feature_request">Feature request</option>
+        </select>
+
+        <select id="filterStatus" class="select" aria-label="Filter by status">
+          <option value="">All statuses</option>
+          <option value="open">Open</option>
+          <option value="in_progress">In progress</option>
+          <option value="resolved">Resolved</option>
+        </select>
+
+        <select id="filterSort" class="select" aria-label="Sort issues">
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+        </select>
+      </div>
+
+      <button id="newIssueBtn" class="btn btn-primary">+ New issue</button>
+    </section>
+
+    <section id="issuesList" class="issues-list" aria-live="polite">
+      <div class="empty-state">Loading issues…</div>
+    </section>
+  </main>
+
+  <!-- Auth Modal -->
+  <div id="authModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal-backdrop" data-close="authModal"></div>
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 id="authModalTitle">Welcome to Devtrace</h2>
+        <button class="icon-btn" data-close="authModal" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="tabs">
+        <button id="tabLogin" class="tab active" type="button">Log in</button>
+        <button id="tabSignup" class="tab" type="button">Sign up</button>
+      </div>
+
+      <form id="authForm" class="form">
+        <div id="signupOnlyFields" class="stack hidden">
+          <label class="field">
+            <span>Name</span>
+            <input id="authName" class="input" type="text" placeholder="Jane Doe" />
+          </label>
+          <label class="field">
+            <span>Role</span>
+            <select id="authRole" class="select">
+              <option value="contributor">Contributor</option>
+              <option value="maintainer">Maintainer</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Email</span>
+          <input id="authEmail" class="input" type="email" autocomplete="email" required placeholder="you@company.com" />
+        </label>
+
+        <label class="field">
+          <span>Password</span>
+          <input id="authPassword" class="input" type="password" autocomplete="current-password" required placeholder="••••••••" />
+        </label>
+
+        <p id="authError" class="form-error hidden"></p>
+
+        <button id="authSubmitBtn" class="btn btn-primary btn-block" type="submit">Log in</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Create / Edit Issue Modal -->
+  <div id="issueModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="issueModalTitle">
+    <div class="modal-backdrop" data-close="issueModal"></div>
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 id="issueModalTitle">New issue</h2>
+        <button class="icon-btn" data-close="issueModal" aria-label="Close">&times;</button>
+      </div>
+
+      <form id="issueForm" class="form">
+        <input id="issueId" type="hidden" />
+
+        <label class="field">
+          <span>Title</span>
+          <input id="issueTitle" class="input" type="text" required placeholder="Brief summary of the bug or request" />
+        </label>
+
+        <label class="field">
+          <span>Description</span>
+          <textarea id="issueDescription" class="textarea" rows="4" required placeholder="Steps to reproduce, context, or expected behavior"></textarea>
+        </label>
+
+        <div class="row-2">
+          <label class="field">
+            <span>Type</span>
+            <select id="issueType" class="select">
+              <option value="bug">Bug</option>
+              <option value="feature_request">Feature request</option>
+            </select>
+          </label>
+
+          <label id="issueStatusField" class="field hidden">
+            <span>Status</span>
+            <select id="issueStatus" class="select">
+              <option value="open">Open</option>
+              <option value="in_progress">In progress</option>
+              <option value="resolved">Resolved</option>
+            </select>
+          </label>
+        </div>
+
+        <p id="issueError" class="form-error hidden"></p>
+
+        <div class="modal-footer">
+          <button id="deleteIssueBtn" class="btn btn-danger hidden" type="button">Delete</button>
+          <div class="spacer"></div>
+          <button class="btn btn-ghost" type="button" data-close="issueModal">Cancel</button>
+          <button id="issueSubmitBtn" class="btn btn-primary" type="submit">Create issue</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

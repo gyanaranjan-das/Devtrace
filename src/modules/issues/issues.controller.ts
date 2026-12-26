@@ -35,22 +35,30 @@ export const getSingleIssue = async (req: AuthRequest, res: Response, next: Next
 export const updateIssue = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const issueId = Number(req.params.id);
+    if (!Number.isInteger(issueId) || issueId <= 0) {
+      return sendError(res, StatusCodes.BAD_REQUEST, 'Invalid issue ID');
+    }
     const existingIssue = await issuesService.getIssueById(issueId);
 
     if (!existingIssue) {
       return sendError(res, StatusCodes.NOT_FOUND, 'Issue not found');
     }
     if (req.user!.role !== 'maintainer') {
- 
-      if (existingIssue.reporter.id !== req.user!.id) {
+      if (!existingIssue.reporter || existingIssue.reporter.id !== req.user!.id) {
         return sendError(res, StatusCodes.FORBIDDEN, 'You can only update your own issues');
       }
       if (existingIssue.status !== 'open') {
         return sendError(res, StatusCodes.CONFLICT, 'Cannot modify issue once it changes from open status');
       }
+      if (req.body.status !== undefined && req.body.status !== existingIssue.status) {
+        return sendError(res, StatusCodes.FORBIDDEN, 'Only maintainers can change issue status');
+      }
     }
 
     const updated = await issuesService.updateIssue(issueId, req.body);
+    if (!updated) {
+      return sendError(res, StatusCodes.BAD_REQUEST, 'No valid fields provided for update');
+    }
     return sendSuccess(res, StatusCodes.OK, 'Issue updated successfully', updated);
   } catch (error) {
     next(error);

@@ -3,7 +3,7 @@ import envConfig from '../config/envConfig.js';
 
 export const pool = new Pool({
   connectionString: envConfig.connectionString,
-  ssl: false,
+  ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: false } : false,
 });
 
 export const initDB = async () => {

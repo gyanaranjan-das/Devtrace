@@ -85,6 +85,7 @@ export const updateIssue = async (id: number, body: any) => {
 
   if (fields.length === 0) return null;
 
+  fields.push(`updated_at = CURRENT_TIMESTAMP`);
   params.push(id);
   const sql = `UPDATE issues SET ${fields.join(', ')} WHERE id = $${count} RETURNING *`;
   const result = await pool.query(sql, params);
