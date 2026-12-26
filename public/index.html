@@ -19,6 +19,10 @@
       </div>
 
       <div class="topbar-right">
+        <span id="aiBadge" class="health-badge hidden" title="NVIDIA AI assistant status">
+          <span class="dot dot-ai"></span>
+          <span id="aiBadgeText">AI Ready</span>
+        </span>
         <span id="healthBadge" class="health-badge" title="Backend health status">
           <span class="dot"></span>
           <span id="healthText">Checking…</span>
@@ -147,6 +151,17 @@
       <form id="issueForm" class="form">
         <input id="issueId" type="hidden" />
 
+        <div id="aiDraftBox" class="ai-box hidden">
+          <div class="ai-box-header">
+            <span class="ai-label">✨ Draft with AI</span>
+            <span class="ai-hint">Describe it in one line</span>
+          </div>
+          <div class="ai-draft-row">
+            <input id="aiPrompt" class="input" type="text" placeholder="e.g. login crashes when email has uppercase letters" />
+            <button id="aiDraftBtn" class="btn btn-ai btn-sm" type="button">Draft</button>
+          </div>
+        </div>
+
         <label class="field">
           <span>Title</span>
           <input id="issueTitle" class="input" type="text" required placeholder="Brief summary of the bug or request" />
@@ -175,6 +190,13 @@
             </select>
           </label>
         </div>
+
+        <div id="aiActionsBar" class="ai-actions hidden">
+          <button id="aiTriageBtn" class="btn btn-ghost btn-sm" type="button">✨ Analyze &amp; check duplicates</button>
+          <button id="aiSuggestFixBtn" class="btn btn-ghost btn-sm hidden" type="button">✨ Suggest fix</button>
+        </div>
+
+        <div id="aiResultCard" class="ai-result hidden"></div>
 
         <p id="issueError" class="form-error hidden"></p>
 

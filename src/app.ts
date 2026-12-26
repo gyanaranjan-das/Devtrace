@@ -3,6 +3,7 @@ import cors from 'cors';
 import path from 'path';
 import authRoutes from './modules/auth/auth.route.js';
 import issueRoutes from './modules/issues/issues.router.js';
+import aiRoutes from './modules/ai/ai.route.js';
 import { errorHandler } from './middleware/error.middleware.js';
 const app = express();
 
@@ -16,6 +17,7 @@ app.get('/health', (req: Request, res: Response) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/issues', issueRoutes);
+app.use('/api/ai', aiRoutes);
 app.use(errorHandler);
 
 export default app;

@@ -3,6 +3,7 @@ const state = {
   user: JSON.parse(localStorage.getItem('devtrace_user') || 'null'),
   authMode: 'login',
   issues: [],
+  aiEnabled: false,
 };
 
 const el = (id) => document.getElementById(id);
@@ -86,6 +87,19 @@ const checkHealth = async () => {
   }
 };
 
+const checkAiStatus = async () => {
+  try {
+    const res = await api('/api/ai/status');
+    state.aiEnabled = Boolean(res.data?.enabled);
+    el('aiBadge').classList.toggle('hidden', !state.aiEnabled);
+    if (state.aiEnabled) {
+      el('aiBadge').title = `AI model: ${res.data.model}`;
+    }
+  } catch {
+    state.aiEnabled = false;
+  }
+};
+
 const updateStats = (issues) => {
   el('statTotal').textContent = issues.length;
   el('statOpen').textContent = issues.filter((i) => i.status === 'open').length;
@@ -152,6 +166,11 @@ const loadIssues = async () => {
 const openIssueModal = (issue = null) => {
   const errEl = el('issueError');
   errEl.classList.add('hidden');
+  el('aiResultCard').classList.add('hidden');
+  el('aiResultCard').innerHTML = '';
+  el('aiPrompt').value = '';
+
+  const showAi = state.aiEnabled && Boolean(state.token);
 
   if (!issue) {
     if (!state.token) {
@@ -169,6 +188,9 @@ const openIssueModal = (issue = null) => {
     el('deleteIssueBtn').classList.add('hidden');
     el('issueSubmitBtn').textContent = 'Create issue';
     el('issueSubmitBtn').classList.remove('hidden');
+    el('aiDraftBox').classList.toggle('hidden', !showAi);
+    el('aiActionsBar').classList.toggle('hidden', !showAi);
+    el('aiSuggestFixBtn').classList.add('hidden');
     ['issueTitle', 'issueDescription', 'issueType'].forEach((id) => (el(id).disabled = false));
     openModal('issueModal');
     return;
@@ -190,6 +212,10 @@ const openIssueModal = (issue = null) => {
   el('issueTitle').disabled = !canEdit;
   el('issueDescription').disabled = !canEdit;
   el('issueType').disabled = !canEdit;
+
+  el('aiDraftBox').classList.add('hidden');
+  el('aiActionsBar').classList.toggle('hidden', !showAi);
+  el('aiSuggestFixBtn').classList.toggle('hidden', !showAi);
 
   el('issueSubmitBtn').textContent = 'Save changes';
   el('issueSubmitBtn').classList.toggle('hidden', !canEdit);
@@ -319,7 +345,130 @@ el('deleteIssueBtn').addEventListener('click', async () => {
   }
 });
 
+// AI actions
+el('aiDraftBtn').addEventListener('click', async () => {
+  const prompt = el('aiPrompt').value.trim();
+  const errEl = el('issueError');
+  errEl.classList.add('hidden');
+  if (!prompt) {
+    errEl.textContent = 'Enter a short description for AI to draft.';
+    errEl.classList.remove('hidden');
+    return;
+  }
+
+  const btn = el('aiDraftBtn');
+  btn.disabled = true;
+  btn.textContent = 'Drafting…';
+  try {
+    const res = await api('/api/ai/draft', {
+      method: 'POST',
+      body: JSON.stringify({ prompt }),
+    });
+    el('issueTitle').value = res.data.title || '';
+    el('issueDescription').value = res.data.description || '';
+    el('issueType').value = res.data.type || 'bug';
+    showToast('AI draft populated.');
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Draft';
+  }
+});
+
+el('aiTriageBtn').addEventListener('click', async () => {
+  const title = el('issueTitle').value.trim();
+  const description = el('issueDescription').value.trim();
+  const excludeId = el('issueId').value ? Number(el('issueId').value) : undefined;
+  const errEl = el('issueError');
+  const card = el('aiResultCard');
+  errEl.classList.add('hidden');
+
+  if (!title && !description) {
+    errEl.textContent = 'Add a title or description first.';
+    errEl.classList.remove('hidden');
+    return;
+  }
+
+  const btn = el('aiTriageBtn');
+  btn.disabled = true;
+  btn.textContent = 'Analyzing…';
+  try {
+    const res = await api('/api/ai/triage', {
+      method: 'POST',
+      body: JSON.stringify({ title, description, excludeId }),
+    });
+    const d = res.data;
+    const dupHtml = d.duplicates?.length
+      ? `<p><strong>Possible duplicates:</strong></p><ul>${d.duplicates
+          .map(
+            (dup) =>
+              `<li><button type="button" class="ai-dup-link" data-open-id="${dup.id}">#${dup.id} ${escapeHtml(dup.title)}</button> — ${escapeHtml(dup.reason)}</li>`
+          )
+          .join('')}</ul>`
+      : '<p>No likely duplicates found.</p>';
+
+    card.innerHTML = `
+      <div class="ai-result-meta">
+        <span class="pill priority-${escapeHtml(d.priority)}">Priority: ${escapeHtml(d.priority)}</span>
+        <span class="pill pill-${escapeHtml(d.suggestedType)}">Suggested: ${escapeHtml(formatLabel(d.suggestedType))}</span>
+      </div>
+      <p>${escapeHtml(d.summary)}</p>
+      ${dupHtml}
+    `;
+    card.classList.remove('hidden');
+    card.querySelectorAll('[data-open-id]').forEach((link) => {
+      link.addEventListener('click', () => {
+        const target = state.issues.find((i) => i.id === Number(link.dataset.openId));
+        if (target) openIssueModal(target);
+      });
+    });
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '✨ Analyze & check duplicates';
+  }
+});
+
+el('aiSuggestFixBtn').addEventListener('click', async () => {
+  const issueId = Number(el('issueId').value);
+  const errEl = el('issueError');
+  const card = el('aiResultCard');
+  errEl.classList.add('hidden');
+  if (!issueId) return;
+
+  const btn = el('aiSuggestFixBtn');
+  btn.disabled = true;
+  btn.textContent = 'Thinking…';
+  try {
+    const res = await api('/api/ai/suggest-fix', {
+      method: 'POST',
+      body: JSON.stringify({ issueId }),
+    });
+    const d = res.data;
+    const stepsHtml = d.steps?.length
+      ? `<ol>${d.steps.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ol>`
+      : '';
+    card.innerHTML = `
+      <span class="ai-label">Suggested fix / plan</span>
+      <p>${escapeHtml(d.analysis)}</p>
+      ${stepsHtml}
+    `;
+    card.classList.remove('hidden');
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '✨ Suggest fix';
+  }
+});
+
 // Init
 updateAuthUI();
 checkHealth();
+checkAiStatus();
 loadIssues();
